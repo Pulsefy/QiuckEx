@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import { TransactionsController } from './transactions.controller';
 import { HorizonService } from './horizon.service';
 import { TransactionsService } from './transaction.service';
@@ -28,7 +29,7 @@ describe('TransactionsController', () => {
         params: [],
         sourceAccount: 'G123',
       };
-      const req = { correlationId: 'test-correlation-id' } as any;
+      const req = { correlationId: 'test-correlation-id' } as unknown as Request;
 
       (mockTransactionService.simulateOperation as jest.Mock).mockResolvedValueOnce({
         success: true,
@@ -64,7 +65,7 @@ describe('TransactionsController', () => {
         params: [],
         sourceAccount: 'G123',
       };
-      const req = { correlationId: 'test-correlation-id-2' } as any;
+      const req = { correlationId: 'test-correlation-id-2' } as unknown as Request;
 
       (mockTransactionService.simulateOperation as jest.Mock).mockResolvedValueOnce({
         success: false,

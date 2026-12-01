@@ -36,6 +36,23 @@ type BuildAndSimulateResult =
       simulationLatencyMs: number;
     };
 
+interface SorobanResourcesLike {
+  instructions?: () => number | bigint | string;
+  footprint?: () => {
+    readOnly: () => unknown[];
+    readWrite: () => unknown[];
+  };
+  writeBytes?: () => number | bigint | string;
+}
+
+interface SorobanDataLike {
+  resources?: () => SorobanResourcesLike;
+}
+
+interface TransactionDataLike extends SorobanDataLike {
+  build?: () => SorobanDataLike;
+}
+
 function isSimulationSuccessResult(
   result: BuildAndSimulateResult,
 ): result is Extract<BuildAndSimulateResult, { success: true }> {
@@ -119,17 +136,7 @@ export class TransactionsService {
         `${dto.contractId}::${dto.method}, fee: ${totalFeeStroops} stroops`,
     );
 
-    const txDataAny = (
-      sim.simulationResult as unknown as {
-        transactionData?: { build?: () => any } | any;
-      }
-    ).transactionData;
-    const sorobanData =
-      typeof txDataAny?.build === "function" ? txDataAny.build() : txDataAny;
-    const resources =
-      sorobanData && typeof sorobanData.resources === "function"
-        ? sorobanData.resources()
-        : undefined;
+    const resources = this.extractSorobanResources(sim.simulationResult);
 
     const response: ComposeTransactionResponse = {
       success: true,
@@ -142,8 +149,14 @@ export class TransactionsService {
       simulationSummary: {
         status: "success" as const,
         footprint: {
-          readOnly: resources ? resources.footprint().readOnly().length : 0,
-          readWrite: resources ? resources.footprint().readWrite().length : 0,
+          readOnly:
+            resources && typeof resources.footprint === "function"
+              ? resources.footprint().readOnly().length
+              : 0,
+          readWrite:
+            resources && typeof resources.footprint === "function"
+              ? resources.footprint().readWrite().length
+              : 0,
         },
         estimatedCost: {
           cpuInstructions: resourceEstimate.cpuInstructions,
@@ -334,20 +347,25 @@ export class TransactionsService {
     };
   }
 
-  private extractResourceEstimate(
+  private extractSorobanResources(
     simulationResult: SorobanRpc.Api.SimulateTransactionResponse,
-  ): ResourceEstimate {
-    const txDataAny = (
+  ): SorobanResourcesLike | undefined {
+    const txData = (
       simulationResult as unknown as {
-        transactionData?: { build?: () => any } | any;
+        transactionData?: TransactionDataLike;
       }
     ).transactionData;
     const sorobanData =
-      typeof txDataAny?.build === "function" ? txDataAny.build() : txDataAny;
-    const resources =
-      sorobanData && typeof sorobanData.resources === "function"
-        ? sorobanData.resources()
-        : undefined;
+      typeof txData?.build === "function" ? txData.build() : txData;
+    return sorobanData && typeof sorobanData.resources === "function"
+      ? sorobanData.resources()
+      : undefined;
+  }
+
+  private extractResourceEstimate(
+    simulationResult: SorobanRpc.Api.SimulateTransactionResponse,
+  ): ResourceEstimate {
+    const resources = this.extractSorobanResources(simulationResult);
 
     const readOnlyLength =
       resources && typeof resources.footprint === "function"

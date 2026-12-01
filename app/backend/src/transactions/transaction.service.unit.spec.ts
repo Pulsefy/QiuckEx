@@ -69,8 +69,12 @@ jest.mock('@stellar/stellar-sdk', () => {
     rpc: {
       assembleTransaction,
       Api: {
-        isSimulationError: jest.fn((sim: any) => Boolean(sim && 'error' in sim)),
-        isSimulationRestore: jest.fn((sim: any) => Boolean(sim && 'restorePreamble' in sim)),
+        isSimulationError: jest.fn(
+          (sim: unknown) => Boolean(sim && typeof sim === 'object' && 'error' in sim),
+        ),
+        isSimulationRestore: jest.fn(
+          (sim: unknown) => Boolean(sim && typeof sim === 'object' && 'restorePreamble' in sim),
+        ),
       },
     },
   };
@@ -109,8 +113,8 @@ describe('TransactionsService', () => {
   beforeEach(() => {
     mockSorobanRpcService = {
       getNetworkPassphrase: jest.fn().mockResolvedValue('Test SDF Network ; September 2015'),
-      getAccount: jest.fn().mockResolvedValue({ accountId: 'G123', sequence: '1' } as any),
-      simulateTransaction: jest.fn().mockResolvedValue(mockSuccessfulSimulation as any),
+      getAccount: jest.fn().mockResolvedValue({ accountId: 'G123', sequence: '1' } as never),
+      simulateTransaction: jest.fn().mockResolvedValue(mockSuccessfulSimulation as never),
     };
 
     service = new TransactionsService(mockSorobanRpcService as unknown as SorobanRpcService);
